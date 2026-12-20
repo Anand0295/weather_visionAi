@@ -1,12 +1,12 @@
 # weather_visionAi
 
-live global weather + 7-day forecast dashboard powered by open-meteo (no api key) on streamlit.
+weather-reactive global forecast dashboard + 7-day plotly charts via open-meteo on streamlit.
 
 ## what it does
-geocodes any city via open-meteo and displays current temperature, feels-like, humidity, wind speed, wmo weather condition, and daily min/max/precipitation.
+geocodes any city via open-meteo (no api key), adapts banner accent colors to live weather conditions, and plots a 7-day max/min temperature chart + daily table.
 
 ## what's not working / current limits
-weather-themed dynamic desktop backgrounds from the original tkinter script are replaced with clean streamlit metric cards.
+none—live geocoding, weather-reactive ui, and 7-day charts all work end-to-end.
 
 ## live app
 [https://anand0295-weather-visionai-app-hlyvg4.streamlit.app/](https://anand0295-weather-visionai-app-hlyvg4.streamlit.app/)
