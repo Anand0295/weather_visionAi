@@ -1,6 +1,9 @@
-"""Weather Vision AI - Dynamic Animated Weather Background & 7-Day Forecast."""
+"""Weather Vision AI - Glassmorphism Weather UI with Photorealistic Sky Backgrounds."""
 
 from __future__ import annotations
+
+import base64
+from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
@@ -8,6 +11,8 @@ import requests
 import streamlit as st
 
 st.set_page_config(page_title="Weather Vision AI", layout="wide")
+
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
 WMO_MAP = {
     0: ("Clear sky", "sunny"),
@@ -34,85 +39,86 @@ WMO_MAP = {
 }
 
 
-def weather_background_css(theme_key: str) -> str:
-    gradients = {
-        "sunny": "linear-gradient(160deg, #0ea5e9 0%, #38bdf8 45%, #f59e0b 100%)",
-        "cloudy": "linear-gradient(160deg, #334155 0%, #475569 55%, #1e293b 100%)",
-        "fog": "linear-gradient(160deg, #475569 0%, #64748b 50%, #334155 100%)",
-        "rain": "linear-gradient(160deg, #0f172a 0%, #1e3a5f 55%, #0284c7 100%)",
-        "snow": "linear-gradient(160deg, #1e293b 0%, #475569 50%, #94a3b8 100%)",
-        "storm": "linear-gradient(160deg, #030712 0%, #1e1b4b 55%, #312e81 100%)",
-    }
-    bg = gradients.get(theme_key, gradients["cloudy"])
+@st.cache_data
+def load_bg_base64(theme_key: str) -> str:
+    img_path = ASSETS_DIR / f"{theme_key}.jpg"
+    if not img_path.exists():
+        img_path = ASSETS_DIR / "cloudy.jpg"
+    return base64.b64encode(img_path.read_bytes()).decode("ascii")
 
-    effects = {
-        "sunny": """
-        .wx-overlay::before {
-            content: ""; position: fixed; top: -120px; right: -120px; width: 420px; height: 420px;
-            border-radius: 50%; background: radial-gradient(circle, rgba(253,224,71,0.55) 0%, rgba(253,224,71,0) 70%);
-            animation: pulseSun 6s ease-in-out infinite; pointer-events: none; z-index: 0;
-        }
-        @keyframes pulseSun { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.18); opacity: 1; } }
-        """,
-        "rain": """
-        .wx-overlay {
-            position: fixed; inset: 0; pointer-events: none; z-index: 0;
-            background-image: repeating-linear-gradient(105deg, rgba(186,230,253,0.16) 0px, rgba(186,230,253,0.16) 2px, transparent 2px, transparent 24px);
-            background-size: 200% 200%; animation: rainFall 0.7s linear infinite;
-        }
-        @keyframes rainFall { from { background-position: 0 0; } to { background-position: -30px 60px; } }
-        """,
-        "snow": """
-        .wx-overlay {
-            position: fixed; inset: 0; pointer-events: none; z-index: 0;
-            background-image: radial-gradient(rgba(255,255,255,0.55) 2px, transparent 3px), radial-gradient(rgba(255,255,255,0.35) 1.5px, transparent 2.5px);
-            background-size: 60px 60px, 40px 40px; animation: snowDrift 5s linear infinite;
-        }
-        @keyframes snowDrift { from { background-position: 0 0, 10px 0; } to { background-position: 40px 120px, -20px 120px; } }
-        """,
-        "storm": """
-        .wx-overlay {
-            position: fixed; inset: 0; pointer-events: none; z-index: 0;
-            background-image: repeating-linear-gradient(108deg, rgba(199,210,254,0.14) 0px, rgba(199,210,254,0.14) 2px, transparent 2px, transparent 22px);
-            animation: stormFlash 4.5s infinite;
-        }
-        @keyframes stormFlash { 0%, 92%, 96%, 100% { opacity: 0.35; } 94% { opacity: 0.95; background-color: rgba(255,255,255,0.18); } }
-        """,
-        "cloudy": """
-        .wx-overlay {
-            position: fixed; inset: 0; pointer-events: none; z-index: 0;
-            background: radial-gradient(ellipse at 20% 20%, rgba(255,255,255,0.12), transparent 55%),
-                        radial-gradient(ellipse at 80% 30%, rgba(255,255,255,0.10), transparent 50%);
-            animation: cloudDrift 12s ease-in-out infinite alternate;
-        }
-        @keyframes cloudDrift { from { transform: translateX(-20px); } to { transform: translateX(20px); } }
-        """,
-        "fog": """
-        .wx-overlay {
-            position: fixed; inset: 0; pointer-events: none; z-index: 0;
-            background: linear-gradient(180deg, rgba(226,232,240,0.22) 0%, rgba(148,163,184,0.12) 100%);
-            animation: fogWave 8s ease-in-out infinite alternate;
-        }
-        @keyframes fogWave { from { opacity: 0.55; } to { opacity: 0.9; } }
-        """,
-    }
 
-    return f"""
-    <style>
-    .stApp {{
-        background: {bg} !important;
-        color: #F8FAFC !important;
-    }}
-    [data-testid="stVerticalBlockBorderWrapper"] {{
-        background: rgba(15, 23, 42, 0.62) !important;
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(255, 255, 255, 0.18) !important;
-        border-radius: 14px !important;
-    }}
-    {effects.get(theme_key, "")}
-    </style>
-    <div class="wx-overlay"></div>
-    """
+def apply_glass_theme(theme_key: str) -> None:
+    b64 = load_bg_base64(theme_key)
+    st.markdown(
+        f"""
+        <style>
+        .stApp {{
+            background-image: linear-gradient(rgba(10, 15, 28, 0.32), rgba(10, 15, 28, 0.58)),
+                              url("data:image/jpeg;base64,{b64}");
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: #F8FAFC;
+        }}
+        [data-testid="stSidebar"] {{
+            background: rgba(10, 15, 28, 0.65) !important;
+            backdrop-filter: blur(18px);
+            border-right: 1px solid rgba(255, 255, 255, 0.14);
+        }}
+        [data-testid="stVerticalBlockBorderWrapper"] {{
+            background: rgba(15, 23, 42, 0.42) !important;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.22) !important;
+            border-radius: 18px !important;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+        }}
+        .hero-card {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 6px;
+        }}
+        .hero-city {{
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: #FFFFFF;
+            letter-spacing: -0.01em;
+        }}
+        .hero-cond {{
+            font-size: 1.05rem;
+            color: rgba(241, 245, 249, 0.88);
+            margin-top: 2px;
+        }}
+        .hero-temp {{
+            font-size: 4.4rem;
+            font-weight: 300;
+            color: #FFFFFF;
+            line-height: 1;
+        }}
+        .pill-box {{
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 14px;
+            padding: 12px 14px;
+            text-align: center;
+        }}
+        .pill-label {{
+            font-size: 0.76rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: rgba(226, 232, 240, 0.78);
+        }}
+        .pill-val {{
+            font-size: 1.35rem;
+            font-weight: 600;
+            color: #FFFFFF;
+            margin-top: 4px;
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def get_weather(city: str) -> dict | None:
@@ -142,18 +148,16 @@ def get_weather(city: str) -> dict | None:
 
 with st.sidebar:
     st.header("Weather Vision AI")
-    st.write("Full-screen dynamic weather background adapting to live WMO conditions via Open-Meteo.")
+    st.write("Photorealistic weather-reactive glassmorphism dashboard powered by Open-Meteo.")
     preview_override = st.selectbox(
         "Background Mode",
         ["Live Weather (Auto)", "sunny", "cloudy", "rain", "snow", "storm", "fog"],
     )
 
-st.title("Weather Vision AI")
-
 with st.container(border=True):
-    c1, c2 = st.columns([3, 1])
-    city = c1.text_input("City Name", value="New Delhi")
-    fetch_clicked = c2.button("Fetch Weather", type="primary", use_container_width=True)
+    c1, c2 = st.columns([4, 1])
+    city = c1.text_input("Search City", value="New Delhi", label_visibility="collapsed", placeholder="Enter city name (e.g., New Delhi, London, Tokyo)")
+    fetch_clicked = c2.button("Search", type="primary", use_container_width=True)
 
 if fetch_clicked or "weather_data" not in st.session_state:
     res = get_weather(city)
@@ -169,15 +173,27 @@ if "weather_data" in st.session_state:
     cond, detected_theme = WMO_MAP.get(cur["weather_code"], (f"Code {cur['weather_code']}", "cloudy"))
     active_theme = detected_theme if preview_override == "Live Weather (Auto)" else preview_override
 
-    st.markdown(weather_background_css(active_theme), unsafe_allow_html=True)
+    apply_glass_theme(active_theme)
 
     with st.container(border=True):
-        st.subheader(f"{loc['name']}, {loc.get('country', '')} - {cond}")
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Condition", cond)
-        m2.metric("Temperature", f"{cur['temperature_2m']} C", f"Feels like {cur['apparent_temperature']} C")
-        m3.metric("Humidity", f"{cur['relative_humidity_2m']}%")
-        m4.metric("Wind Speed", f"{cur['wind_speed_10m']} km/h")
+        st.markdown(
+            f"""
+            <div class="hero-card">
+                <div>
+                    <div class="hero-city">{loc['name']}, {loc.get('country', '')}</div>
+                    <div class="hero-cond">{cond} &nbsp;|&nbsp; Scene: {active_theme.title()}</div>
+                </div>
+                <div class="hero-temp">{round(cur['temperature_2m'])}&deg;C</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        p1, p2, p3, p4 = st.columns(4)
+        p1.markdown(f"<div class='pill-box'><div class='pill-label'>Feels Like</div><div class='pill-val'>{cur['apparent_temperature']} C</div></div>", unsafe_allow_html=True)
+        p2.markdown(f"<div class='pill-box'><div class='pill-label'>Humidity</div><div class='pill-val'>{cur['relative_humidity_2m']}%</div></div>", unsafe_allow_html=True)
+        p3.markdown(f"<div class='pill-box'><div class='pill-label'>Wind Speed</div><div class='pill-val'>{cur['wind_speed_10m']} km/h</div></div>", unsafe_allow_html=True)
+        p4.markdown(f"<div class='pill-box'><div class='pill-label'>Today High / Low</div><div class='pill-val'>{round(w['daily']['temperature_2m_max'][0])} / {round(w['daily']['temperature_2m_min'][0])} C</div></div>", unsafe_allow_html=True)
 
     daily = pd.DataFrame({
         "Date": w["daily"]["time"],
@@ -186,7 +202,16 @@ if "weather_data" in st.session_state:
         "Precipitation (mm)": w["daily"]["precipitation_sum"],
     })
     with st.container(border=True):
-        fig = px.line(daily, x="Date", y=["Max Temp (C)", "Min Temp (C)"], markers=True)
-        fig.update_layout(height=300, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font=dict(color="#F8FAFC"))
+        st.subheader("7-Day Temperature Outlook")
+        fig = px.line(daily, x="Date", y=["Max Temp (C)", "Min Temp (C)"], markers=True, color_discrete_sequence=["#FBBF24", "#38BDF8"])
+        fig.update_layout(
+            height=290,
+            margin=dict(l=0, r=0, t=10, b=0),
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(color="#F8FAFC"),
+            xaxis=dict(showgrid=False),
+            yaxis=dict(gridcolor="rgba(255,255,255,0.12)"),
+        )
         st.plotly_chart(fig, use_container_width=True)
         st.dataframe(daily, use_container_width=True, hide_index=True)
